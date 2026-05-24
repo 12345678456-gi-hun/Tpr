@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real AI Video Engine (Serverless)</title>
+    <style>
+        body {
+            background-color: #0f0f11; color: #fff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0;
+        }
+        h1 { background: linear-gradient(90deg, #ff00cc, #3333ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .container { width: 90%; max-width: 600px; text-align: center; background: #1a1a1f; padding: 30px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.8); }
+        input[type="text"] { width: 100%; padding: 15px; border: none; border-radius: 8px; background: #2a2a35; color: white; font-size: 16px; margin-bottom: 20px; box-sizing: border-box; }
+        button { background: #3333ff; color: white; border: none; padding: 15px 30px; font-size: 16px; border-radius: 8px; cursor: pointer; font-weight: bold; width: 100%; transition: 0.3s; }
+        button:hover { background: #ff00cc; }
+        button:disabled { background: #555; cursor: not-allowed; }
+        #status { margin-top: 15px; font-size: 14px; color: #00ffcc; }
+        canvas { display: none; margin-top: 20px; border-radius: 10px; width: 100%; max-width: 512px; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Asli AI Video Generator 🎬</h1>
+        <p>Direct from Browser to AI Brain (No Backend Required)</p>
+        
+        <input type="text" id="prompt" placeholder="e.g., A futuristic cyberpunk city at night, neon lights, highly detailed">
+        <button id="generateBtn">Generate AI Video</button>
+        <p id="status"></p>
+        
+        <canvas id="renderCanvas" width="512" height="512"></canvas>
+    </div>
+
+    <script>
+        const generateBtn = document.getElementById('generateBtn');
+        const promptInput = document.getElementById('prompt');
+        const statusText = document.getElementById('status');
+        const canvas = document.getElementById('renderCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Note: For a production app, use your own Hugging Face token. 
+        // This public endpoint might be busy sometimes.
+        const HUGGING_FACE_API = "https://api-inference.huggingface.co/models/stabilityai/stable-diffusion-xl-base-1.0";
+
+        generateBtn.addEventListener('click', async () => {
+            const prompt = promptInput.value.trim();
+            if (!prompt) return alert("Bhai, prompt toh daal do!");
+
+            generateBtn.disabled = true;
+            statusText.innerText = "Step 1: Connecting to Real AI... Generating photorealistic frame (This takes 10-20 seconds)...";
+            canvas.style.display = 'none';
+
+            try {
+                // 1. Fetch Real AI Image from Hugging Face directly via Browser
+                const response = await fetch(HUGGING_FACE_API, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        // Using a dummy auth for demo, but highly recommended to put a free HF token here
+                        "Authorization": "Bearer hf_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" 
+                    },
+                    body: JSON.stringify({ inputs: prompt }),
+                });
+
+                if (!response.ok) throw new Error("AI Server is too busy. Try again in a minute!");
+
+                const blob = await response.blob();
+                const img = new Image();
+                img.src = URL.createObjectURL(blob);
+
+                img.onload = () => {
+                    statusText.innerText = "Step 2: AI Image loaded! Animating into a cinematic video...";
+                    canvas.style.display = 'block';
+                    animateAndRecord(img);
+                };
+
+            } catch (error) {
+                statusText.innerText = `Error: ${error.message}`;
+                statusText.style.color = "red";
+                generateBtn.disabled = false;
+            }
+        });
+
+        function animateAndRecord(img) {
+            let scale = 1.0;
+            let animationFrame;
+            const maxFrames = 150; // 5 seconds at 30 FPS
+            let frameCount = 0;
+
+            // Start Recording
+            const stream = canvas.captureStream(30);
+            const mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+            const chunks = [];
+
+            mediaRecorder.ondataavailable = e => chunks.push(e.data);
+            mediaRecorder.onstop = () => {
+                const videoBlob = new Blob(chunks, { type: 'video/webm' });
+                const videoUrl = URL.createObjectURL(videoBlob);
+                
+                // Download the video
+                const a = document.createElement('a');
+                a.href = videoUrl;
+                a.download = 'Real_AI_Video.webm';
+                a.click();
+
+                statusText.innerText = "✅ Video Generated and Downloaded Successfully!";
+                statusText.style.color = "#00ffcc";
+                generateBtn.disabled = false;
+            };
+
+            mediaRecorder.start();
+
+            // Cinematic Zoom-in Animation
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                const width = canvas.width * scale;
+                const height = canvas.height * scale;
+                const x = (canvas.width - width) / 2;
+                const y = (canvas.height - height) / 2;
+
+                ctx.drawImage(img, x, y, width, height);
+
+                scale += 0.002; // Slow zoom effect
+                frameCount++;
+
+                if (frameCount < maxFrames) {
+                    animationFrame = requestAnimationFrame(draw);
+                } else {
+                    mediaRecorder.stop();
+                }
+            }
+            draw();
+        }
+    </script>
+</body>
+  </html>
+
